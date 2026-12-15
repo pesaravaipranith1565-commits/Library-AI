@@ -165,6 +165,17 @@ function initDatabase(dbPath = DEFAULT_DB_PATH) {
     );
   `);
 
+  // Safe schema migration for existing SQLite databases missing passwordHash
+  const studentCols = db.prepare('PRAGMA table_info(students)').all();
+  if (!studentCols.some(c => c.name === 'passwordHash')) {
+    db.exec('ALTER TABLE students ADD COLUMN passwordHash TEXT;');
+    const existingRows = db.prepare('SELECT id FROM students WHERE passwordHash IS NULL').all();
+    const updateStmt = db.prepare('UPDATE students SET passwordHash = ? WHERE id = ?');
+    for (const row of existingRows) {
+      updateStmt.run(hashPassword('demo1234'), row.id);
+    }
+  }
+
   return db;
 }
 
@@ -302,9 +313,9 @@ function hydrateBook(row) {
   };
 }
 
-function hydrateStudent(row) {
+function hydrateStudent(row, includeAuth = false) {
   if (!row) return null;
-  return {
+  const hydrated = {
     ...row,
     currentCourses: safeJsonParse(row.currentCourses, []),
     interests: safeJsonParse(row.interests, []),
@@ -312,6 +323,10 @@ function hydrateStudent(row) {
     reservedBooks: safeJsonParse(row.reservedBooks, []),
     preferences: safeJsonParse(row.preferences, { preferredFormats: [], strictFormatFilter: false, accessibilityNeeds: [] }),
   };
+  if (!includeAuth) {
+    delete hydrated.passwordHash;
+  }
+  return hydrated;
 }
 
 function hydratePlan(row) {
@@ -511,6 +526,11 @@ const StudentModel = {
   findByEmail(email) {
     const conn = getDb();
     return hydrateStudent(conn.prepare('SELECT * FROM students WHERE LOWER(email) = LOWER(?)').get(email));
+  },
+
+  findByEmailWithAuth(email) {
+    const conn = getDb();
+    return hydrateStudent(conn.prepare('SELECT * FROM students WHERE LOWER(email) = LOWER(?)').get(email), true);
   },
 
   create(studentData) {

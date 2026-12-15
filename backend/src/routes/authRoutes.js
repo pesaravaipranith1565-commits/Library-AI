@@ -10,7 +10,7 @@ router.post('/login', (req, res) => {
     if (!email || !password) {
       return res.status(400).json({ error: 'email and password are required' });
     }
-    const user = StudentModel.findByEmail(email);
+    const user = StudentModel.findByEmailWithAuth(email);
     if (!user || !verifyPassword(password, user.passwordHash)) {
       return res.status(401).json({ error: 'Invalid email or password' });
     }

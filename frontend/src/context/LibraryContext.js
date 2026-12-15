@@ -13,8 +13,6 @@ export function LibraryProvider({ children }) {
       const { data } = await studentAPI.getById(id);
       setCurrentStudent(data);
       localStorage.setItem('libraryai_student_id', id);
-      const authRes = await authAPI.login(data.email, 'demo1234');
-      localStorage.setItem('library_auth_token', authRes.data.token);
     } catch {
       localStorage.removeItem('libraryai_student_id');
       localStorage.removeItem('library_auth_token');
@@ -27,18 +25,22 @@ export function LibraryProvider({ children }) {
     if (savedId) loadStudent(savedId);
   }, [loadStudent]);
 
-  const selectStudent = useCallback(async (student) => {
+  const selectStudent = useCallback((student) => {
     setCurrentStudent(student);
     if (student) {
       localStorage.setItem('libraryai_student_id', student.id);
-      try {
-        const authRes = await authAPI.login(student.email, 'demo1234');
-        localStorage.setItem('library_auth_token', authRes.data.token);
-      } catch {}
     } else {
       localStorage.removeItem('libraryai_student_id');
       localStorage.removeItem('library_auth_token');
     }
+  }, []);
+
+  const signIn = useCallback(async (email, password) => {
+    const { data } = await authAPI.login(email, password);
+    localStorage.setItem('library_auth_token', data.token);
+    localStorage.setItem('libraryai_student_id', data.user.id);
+    setCurrentStudent(data.user);
+    return data.user;
   }, []);
 
   const refreshStudents = useCallback(async () => {
@@ -56,6 +58,7 @@ export function LibraryProvider({ children }) {
     <LibraryContext.Provider value={{
       currentStudent,
       setCurrentStudent: selectStudent,
+      signIn,
       allStudents,
       refreshStudents,
       loading,
