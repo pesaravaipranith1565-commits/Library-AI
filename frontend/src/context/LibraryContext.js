@@ -13,7 +13,7 @@ export function LibraryProvider({ children }) {
       const { data } = await studentAPI.getById(id);
       setCurrentStudent(data);
       localStorage.setItem('libraryai_student_id', id);
-      const authRes = await authAPI.login(id);
+      const authRes = await authAPI.login(data.email, 'demo1234');
       localStorage.setItem('library_auth_token', authRes.data.token);
     } catch {
       localStorage.removeItem('libraryai_student_id');
@@ -32,7 +32,7 @@ export function LibraryProvider({ children }) {
     if (student) {
       localStorage.setItem('libraryai_student_id', student.id);
       try {
-        const authRes = await authAPI.login(student.id);
+        const authRes = await authAPI.login(student.email, 'demo1234');
         localStorage.setItem('library_auth_token', authRes.data.token);
       } catch {}
     } else {

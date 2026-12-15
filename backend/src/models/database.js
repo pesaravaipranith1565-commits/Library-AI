@@ -3,9 +3,26 @@
 // notifications, reading plans, and chat history.
 
 const { DatabaseSync } = require('node:sqlite');
+const crypto = require('node:crypto');
 const fs = require('fs');
 const path = require('path');
 const { v4: uuidv4 } = require('uuid');
+
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(String(password), salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+function verifyPassword(password, storedHash) {
+  if (!storedHash || !password) return false;
+  const [salt, key] = String(storedHash).split(':');
+  if (!salt || !key) return false;
+  const derived = crypto.scryptSync(String(password), salt, 64);
+  const keyBuf = Buffer.from(key, 'hex');
+  if (derived.length !== keyBuf.length) return false;
+  return crypto.timingSafeEqual(derived, keyBuf);
+}
 
 const DEFAULT_DB_PATH = process.env.SQLITE_DB_PATH || path.join(__dirname, '../data/library.sqlite');
 const LEGACY_JSON_PATH = path.join(__dirname, '../data/db.json');
@@ -76,6 +93,7 @@ function initDatabase(dbPath = DEFAULT_DB_PATH) {
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
       email TEXT UNIQUE NOT NULL,
+      passwordHash TEXT,
       studentId TEXT,
       role TEXT NOT NULL DEFAULT 'student',
       major TEXT,
@@ -499,13 +517,15 @@ const StudentModel = {
     const conn = getDb();
     const id = studentData.id || uuidv4();
     const createdAt = studentData.createdAt || getNowISO();
+    const passwordHash = studentData.passwordHash || hashPassword(studentData.password || 'demo1234');
     conn.prepare(`
-      INSERT INTO students (id, name, email, studentId, role, major, year, currentCourses, interests, readingHistory, reservedBooks, preferences, createdAt)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO students (id, name, email, passwordHash, studentId, role, major, year, currentCourses, interests, readingHistory, reservedBooks, preferences, createdAt)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       id,
       studentData.name,
       studentData.email,
+      passwordHash,
       studentData.studentId || null,
       studentData.role || 'student',
       studentData.major || null,
@@ -771,6 +791,8 @@ module.exports = {
   setClock,
   getNow,
   getNowISO,
+  hashPassword,
+  verifyPassword,
   BookModel,
   StudentModel,
   ReservationModel,

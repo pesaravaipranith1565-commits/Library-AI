@@ -2,6 +2,23 @@
 
 An intelligent library assistant powered by **IBM Granite** on **IBM watsonx.ai** (IBM Cloud Lite).
 
+> **Tested Runtime:** Node.js `v24.19.0` (requires Node.js `>=22.5.0` for built-in `node:sqlite`).
+
+## ⚡ 60-Second Walkthrough
+
+1. **Install & seed**:
+   ```bash
+   cd backend && npm install && npm run seed && npm run dev
+   ```
+   In a second terminal:
+   ```bash
+   cd frontend && npm install && npm start
+   ```
+2. **Sign in**: Open `http://localhost:3000/students` and select **Alex Johnson** (demo password: `demo1234`), then save **Accessible E-book** under *Accessible Reading Preferences*.
+3. **Plan a semester**: Open `/planner`, paste the sample syllabus, click **Extract Readings**, and **Save Semester Plan**.
+4. **Search chapters & alternatives**: Open `/catalog`, toggle **Chapter Finder**, search `backpropagation`, and click **Find Alternatives** on *Deep Learning*.
+5. **Librarian dashboard**: Switch to **Dr. Elena Vance** on `/students` and open `/librarian` to view aggregate demand.
+
 ![Library AI Agent](https://img.shields.io/badge/IBM-Granite-0f62fe?style=flat-square&logo=ibm)
 ![watsonx.ai](https://img.shields.io/badge/watsonx.ai-Enabled-8a3ffc?style=flat-square&logo=ibm)
 ![Node.js](https://img.shields.io/badge/Node.js-18+-green?style=flat-square&logo=node.js)

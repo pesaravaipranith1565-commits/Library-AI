@@ -91,9 +91,12 @@ test('End-to-end verification of all 6 features + queue correctness + RBAC', asy
   const student2 = StudentModel.create({ name: 'Maria Garcia', email: 'maria@uni.edu', role: 'student' });
   const librarian = StudentModel.create({ name: 'Dr. Elena Vance', email: 'elena@uni.edu', role: 'librarian' });
 
-  const login1 = await req('POST', '/api/auth/login', { userId: student1.id });
-  const login2 = await req('POST', '/api/auth/login', { userId: student2.id });
-  const loginLib = await req('POST', '/api/auth/login', { userId: librarian.id });
+  const badLogin = await req('POST', '/api/auth/login', { email: student1.email, password: 'wrong' });
+  assert.equal(badLogin.status, 401);
+
+  const login1 = await req('POST', '/api/auth/login', { email: student1.email, password: 'demo1234' });
+  const login2 = await req('POST', '/api/auth/login', { email: student2.email, password: 'demo1234' });
+  const loginLib = await req('POST', '/api/auth/login', { email: librarian.email, password: 'demo1234' });
   const tok1 = login1.data.token;
   const tok2 = login2.data.token;
   const tokLib = loginLib.data.token;
@@ -163,8 +166,8 @@ test('End-to-end verification of all 6 features + queue correctness + RBAC', asy
   assert.equal(expired[0].expiredId, w1.id);
   assert.equal(expired[0].nextOffer.id, w2.id);
 
-  // student2 claims offer atomically
-  const claimRes = await req('POST', `/api/reservations/waitlist/${w2.id}/claim`, { studentId: student2.id }, tok2);
+  // student2 claims offer atomically (uses verified JWT identity)
+  const claimRes = await req('POST', `/api/reservations/waitlist/${w2.id}/claim`, {}, tok2);
   assert.equal(claimRes.status, 200);
   assert.equal(claimRes.data.reservation.bookId, bookUnavail.id);
 

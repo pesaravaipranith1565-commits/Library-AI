@@ -4,6 +4,8 @@ const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
 const rateLimit = require('express-rate-limit');
+const cron = require('node-cron');
+const waitlistService = require('./services/waitlistService');
 
 const bookRoutes = require('./routes/bookRoutes');
 const studentRoutes = require('./routes/studentRoutes');
@@ -70,6 +72,18 @@ app.use((err, req, res, next) => {
 });
 
 if (require.main === module) {
+  // Periodic background job: advance expired waitlist offers every minute
+  cron.schedule('* * * * *', () => {
+    try {
+      const expired = waitlistService.processExpiredOffers();
+      if (expired.length > 0) {
+        console.log(`[Waitlist Cron] Processed ${expired.length} expired offer(s).`);
+      }
+    } catch (err) {
+      console.error('[Waitlist Cron] Error:', err.message);
+    }
+  });
+
   app.listen(PORT, () => {
     console.log(`\n🚀 Library AI Agent Server running on http://localhost:${PORT}`);
     console.log(`📚 IBM Granite integration: ${process.env.WATSONX_API_KEY ? '✅ Ready' : '⚠️  Missing credentials'}`);

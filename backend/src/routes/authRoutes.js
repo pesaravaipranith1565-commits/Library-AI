@@ -1,18 +1,18 @@
 const express = require('express');
 const router = express.Router();
-const { StudentModel } = require('../models/database');
+const { StudentModel, verifyPassword } = require('../models/database');
 const { signUserToken, requireAuth } = require('../middleware/auth');
 
-// POST /api/auth/login — issue a signed JWT for a registered user (student or librarian)
+// POST /api/auth/login — verify email & password and issue a signed JWT
 router.post('/login', (req, res) => {
   try {
-    const { userId, email } = req.body;
-    if (!userId && !email) {
-      return res.status(400).json({ error: 'userId or email is required' });
+    const { email, password } = req.body;
+    if (!email || !password) {
+      return res.status(400).json({ error: 'email and password are required' });
     }
-    const user = userId ? StudentModel.findById(userId) : StudentModel.findByEmail(email);
-    if (!user) {
-      return res.status(404).json({ error: 'User not found' });
+    const user = StudentModel.findByEmail(email);
+    if (!user || !verifyPassword(password, user.passwordHash)) {
+      return res.status(401).json({ error: 'Invalid email or password' });
     }
     const token = signUserToken(user);
     res.json({

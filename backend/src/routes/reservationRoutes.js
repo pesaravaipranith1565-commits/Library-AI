@@ -3,6 +3,7 @@ const express = require('express');
 const router = express.Router();
 const { BookModel, StudentModel, ReservationModel, WaitlistModel, NotificationModel, runTransaction } = require('../models/database');
 const waitlistService = require('../services/waitlistService');
+const { requireAuth } = require('../middleware/auth');
 
 // POST /api/reservations — reserve a book
 router.post('/', (req, res) => {
@@ -162,24 +163,20 @@ router.delete('/waitlist/:bookId/:studentId', (req, res) => {
   }
 });
 
-// POST /api/reservations/waitlist/:id/claim — claim an active waitlist offer
-router.post('/waitlist/:id/claim', (req, res) => {
+// POST /api/reservations/waitlist/:id/claim — claim an active waitlist offer (verified identity)
+router.post('/waitlist/:id/claim', requireAuth, (req, res) => {
   try {
-    const { studentId } = req.body;
-    if (!studentId) return res.status(400).json({ error: 'studentId is required' });
-    const result = waitlistService.claimOffer(req.params.id, studentId);
+    const result = waitlistService.claimOffer(req.params.id, req.user.id);
     res.json(result);
   } catch (err) {
     res.status(err.status || 500).json({ error: err.message });
   }
 });
 
-// POST /api/reservations/waitlist/:id/decline — decline an active waitlist offer
-router.post('/waitlist/:id/decline', (req, res) => {
+// POST /api/reservations/waitlist/:id/decline — decline an active waitlist offer (verified identity)
+router.post('/waitlist/:id/decline', requireAuth, (req, res) => {
   try {
-    const { studentId } = req.body;
-    if (!studentId) return res.status(400).json({ error: 'studentId is required' });
-    const result = waitlistService.declineOffer(req.params.id, studentId);
+    const result = waitlistService.declineOffer(req.params.id, req.user.id);
     res.json(result);
   } catch (err) {
     res.status(err.status || 500).json({ error: err.message });
