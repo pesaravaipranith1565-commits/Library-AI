@@ -2,15 +2,17 @@
 const express = require('express');
 const router = express.Router();
 const { BookModel } = require('../models/database');
+const catalogService = require('../services/catalogService');
 
 // GET /api/books — list/search books
 router.get('/', (req, res) => {
   try {
-    const { search, subject, available, sort } = req.query;
+    const { search, subject, available, sort, format } = req.query;
     const filters = {};
     if (search) filters.search = search;
     if (subject) filters.subject = subject;
     if (available === 'true') filters.available = true;
+    if (format) filters.format = format;
 
     let books = BookModel.findAll(filters);
 
@@ -48,6 +50,34 @@ router.get('/subjects', (req, res) => {
     const books = BookModel.findAll();
     const subjects = [...new Set(books.map(b => b.subject))].sort();
     res.json(subjects);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/books/chapters/search — Chapter-Level Book Finder
+router.get('/chapters/search', (req, res) => {
+  try {
+    const { q, available, format } = req.query;
+    const result = catalogService.searchChapters(q || '', {
+      availableOnly: available === 'true',
+      format: format || null,
+    });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/books/:id/alternatives — Edition and Alternative Finder
+router.get('/:id/alternatives', (req, res) => {
+  try {
+    const preferredFormats = req.query.preferredFormats
+      ? String(req.query.preferredFormats).split(',').map(s => s.trim()).filter(Boolean)
+      : [];
+    const result = catalogService.findAlternatives(req.params.id, { preferredFormats });
+    if (!result) return res.status(404).json({ error: 'Book not found' });
+    res.json(result);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

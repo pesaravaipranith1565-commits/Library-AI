@@ -250,67 +250,185 @@ const sampleBooks = [
     rating: 4.5,
     borrowedCount: 59,
   },
+  // Additional Edition Fixture (Feature 4: Edition & Alternative Finder)
+  {
+    title: 'Introduction to Algorithms',
+    author: 'Thomas H. Cormen, Charles E. Leiserson, Ronald L. Rivest, Clifford Stein',
+    isbn: '978-0262033848-3E',
+    workId: 'work-clrs',
+    subject: 'Computer Science',
+    category: 'Algorithms & Data Structures',
+    description: '3rd Edition of the classic algorithms textbook. Covers sorting, graph algorithms, dynamic programming, and NP-completeness.',
+    tags: ['algorithms', 'data structures', 'computer science', 'dynamic programming'],
+    totalCopies: 3,
+    availableCopies: 2,
+    year: 2009,
+    edition: '3rd',
+    level: 'intermediate',
+    rating: 4.8,
+    borrowedCount: 85,
+    exercisesInfo: '3rd Edition has 957 exercises; 4th Edition adds new chapters on bipartite matching and machine learning.',
+    formats: [
+      { format: 'standard_print', accessibility: { screenReaderFriendly: false, hasAltText: null, adjustableText: false, audioNarration: false, captionsOrTranscript: null, notes: 'Standard print hardcover' } },
+      { format: 'large_print', accessibility: { screenReaderFriendly: false, hasAltText: null, adjustableText: false, audioNarration: false, captionsOrTranscript: null, notes: '16pt large print edition' } },
+    ],
+    chapters: [
+      { chapterNumber: 1, title: 'The Role of Algorithms in Computing', topics: ['algorithms', 'efficiency', 'complexity'], pageRange: '5-14', sourceReference: 'Demo TOC (CLRS 3e)', edition: '3rd' },
+      { chapterNumber: 15, title: 'Dynamic Programming', topics: ['dynamic programming', 'memoization', 'rod cutting', 'LCS'], pageRange: '359-413', sourceReference: 'Demo TOC (CLRS 3e)', edition: '3rd' },
+      { chapterNumber: 22, title: 'Elementary Graph Algorithms', topics: ['graphs', 'BFS', 'DFS', 'topological sort'], pageRange: '589-623', sourceReference: 'Demo TOC (CLRS 3e)', edition: '3rd' },
+    ],
+  },
+  // Related Substitute Fixture for Deep Learning (unavailable)
+  {
+    title: 'Neural Networks and Deep Learning',
+    author: 'Michael Nielsen',
+    isbn: '978-0999999991',
+    workId: 'work-nndl',
+    subject: 'Artificial Intelligence',
+    category: 'AI & Machine Learning',
+    description: 'Accessible, intuition-first introduction to neural networks, backpropagation, and deep learning architectures.',
+    tags: ['deep learning', 'neural networks', 'backpropagation', 'machine learning', 'AI'],
+    totalCopies: 4,
+    availableCopies: 3,
+    year: 2019,
+    edition: '1st',
+    level: 'intermediate',
+    rating: 4.8,
+    borrowedCount: 41,
+    exercisesInfo: 'Includes interactive Python code exercises; fewer mathematical proofs than Goodfellow et al.',
+    formats: [
+      { format: 'accessible_ebook', accessibility: { screenReaderFriendly: true, hasAltText: true, adjustableText: true, audioNarration: false, captionsOrTranscript: null, notes: 'WCAG 2.1 AA compliant HTML/EPUB with MathJax' } },
+      { format: 'audiobook', accessibility: { screenReaderFriendly: null, hasAltText: null, adjustableText: null, audioNarration: true, captionsOrTranscript: true, notes: 'Human-narrated audio with full transcript' } },
+    ],
+    chapters: [
+      { chapterNumber: 1, title: 'Using neural nets to recognize handwritten digits', topics: ['perceptrons', 'sigmoid neurons', 'gradient descent'], pageRange: '1-35', sourceReference: 'Demo TOC (NNDL)', edition: '1st' },
+      { chapterNumber: 2, title: 'How the backpropagation algorithm works', topics: ['backpropagation', 'chain rule', 'matrix multiplication'], pageRange: '36-62', sourceReference: 'Demo TOC (NNDL)', edition: '1st' },
+      { chapterNumber: 6, title: 'Deep learning', topics: ['convolutional neural networks', 'CNNs', 'deep learning'], pageRange: '150-198', sourceReference: 'Demo TOC (NNDL)', edition: '1st' },
+    ],
+  },
 ];
+
+// Enrich key existing books with chapters, formats, and workId
+const enrichmentsByTitle = {
+  'Introduction to Algorithms': {
+    workId: 'work-clrs',
+    exercisesInfo: '4th Edition includes updated pseudocode and 140+ new exercises.',
+    formats: [
+      { format: 'standard_print', accessibility: { screenReaderFriendly: false, hasAltText: null, adjustableText: false, audioNarration: false, captionsOrTranscript: null, notes: 'Standard print' } },
+      { format: 'accessible_ebook', accessibility: { screenReaderFriendly: true, hasAltText: true, adjustableText: true, audioNarration: false, captionsOrTranscript: null, notes: 'Tagged PDF / EPUB3' } },
+    ],
+    chapters: [
+      { chapterNumber: 1, title: 'The Role of Algorithms in Computing', topics: ['algorithms', 'computing'], pageRange: '5-15', sourceReference: 'Demo TOC (CLRS 4e)', edition: '4th' },
+      { chapterNumber: 4, title: 'Divide-and-Conquer', topics: ['divide and conquer', 'recurrences', 'master theorem'], pageRange: '76-125', sourceReference: 'Demo TOC (CLRS 4e)', edition: '4th' },
+      { chapterNumber: 14, title: 'Dynamic Programming', topics: ['dynamic programming', 'optimal substructure', 'memoization'], pageRange: '362-415', sourceReference: 'Demo TOC (CLRS 4e)', edition: '4th' },
+    ],
+  },
+  'Deep Learning': {
+    workId: 'work-dl-goodfellow',
+    formats: [
+      { format: 'standard_print', accessibility: { screenReaderFriendly: false, hasAltText: null, adjustableText: false, audioNarration: false, captionsOrTranscript: null, notes: 'Standard print' } },
+      { format: 'large_print', accessibility: { screenReaderFriendly: false, hasAltText: null, adjustableText: false, audioNarration: false, captionsOrTranscript: null, notes: 'Large print edition' } },
+    ],
+    chapters: [
+      { chapterNumber: 6, title: 'Deep Feedforward Networks', topics: ['backpropagation', 'gradient-based learning', 'hidden units'], pageRange: '164-223', sourceReference: 'Demo TOC (Goodfellow)', edition: '1st' },
+      { chapterNumber: 9, title: 'Convolutional Networks', topics: ['convolution', 'pooling', 'CNNs', 'deep learning'], pageRange: '326-366', sourceReference: 'Demo TOC (Goodfellow)', edition: '1st' },
+    ],
+  },
+  'Clean Code': {
+    workId: 'work-clean-code',
+    formats: [
+      { format: 'standard_print', accessibility: { screenReaderFriendly: false, hasAltText: null, adjustableText: false, audioNarration: false, captionsOrTranscript: null, notes: 'Standard print' } },
+      { format: 'audiobook', accessibility: { screenReaderFriendly: null, hasAltText: null, adjustableText: null, audioNarration: true, captionsOrTranscript: false, notes: 'Audio edition; no PDF transcript' } },
+    ],
+    chapters: [
+      { chapterNumber: 2, title: 'Meaningful Names', topics: ['naming', 'readability', 'clean code'], pageRange: '17-30', sourceReference: 'Demo TOC (Clean Code)', edition: '1st' },
+      { chapterNumber: 3, title: 'Functions', topics: ['functions', 'refactoring', 'single responsibility'], pageRange: '31-52', sourceReference: 'Demo TOC (Clean Code)', edition: '1st' },
+    ],
+  },
+};
 
 const sampleStudents = [
   {
     name: 'Alex Johnson',
     email: 'alex.johnson@university.edu',
     studentId: 'STU001',
+    role: 'student',
     major: 'Computer Science',
     year: 3,
     currentCourses: ['Algorithms', 'Database Systems', 'Operating Systems'],
     interests: ['machine learning', 'web development', 'algorithms'],
-    preferences: { preferDigital: false, preferNewEditions: true },
+    preferences: { preferredFormats: ['accessible_ebook'], strictFormatFilter: false, accessibilityNeeds: ['screen_reader'] },
   },
   {
     name: 'Maria Garcia',
     email: 'maria.garcia@university.edu',
     studentId: 'STU002',
+    role: 'student',
     major: 'Data Science',
     year: 2,
     currentCourses: ['Introduction to ML', 'Statistics', 'Python Programming'],
     interests: ['data analysis', 'deep learning', 'visualization'],
-    preferences: { preferDigital: true, preferNewEditions: true },
+    preferences: { preferredFormats: ['audiobook'], strictFormatFilter: false, accessibilityNeeds: ['audio_narration'] },
   },
   {
     name: 'James Chen',
     email: 'james.chen@university.edu',
     studentId: 'STU003',
+    role: 'student',
     major: 'Physics',
     year: 1,
     currentCourses: ['Mechanics', 'Calculus I', 'Introduction to Programming'],
     interests: ['quantum physics', 'mathematics', 'simulations'],
-    preferences: { preferDigital: false, preferNewEditions: false },
+    preferences: { preferredFormats: ['standard_print'], strictFormatFilter: false, accessibilityNeeds: [] },
+  },
+  {
+    name: 'Dr. Elena Vance',
+    email: 'elena.vance@university.edu',
+    studentId: 'LIB001',
+    role: 'librarian',
+    major: 'Library & Information Science',
+    year: 0,
+    currentCourses: [],
+    interests: ['collection development', 'accessibility'],
+    preferences: { preferredFormats: [], strictFormatFilter: false, accessibilityNeeds: [] },
   },
 ];
 
 async function seed() {
-  console.log('🌱 Seeding Library AI Agent database...\n');
+  console.log('🌱 Seeding Library AI Agent SQLite database...\n');
 
-  // Clear and seed books
-  const { db } = require('../models/database');
-  db.set('books', []).write();
-  db.set('students', []).write();
-  db.set('reservations', []).write();
-  db.set('waitlists', []).write();
-  db.set('chatHistory', []).write();
+  const { getDb, WaitlistModel } = require('../models/database');
+  const conn = getDb();
+  conn.exec('DELETE FROM books; DELETE FROM students; DELETE FROM reservations; DELETE FROM waitlists; DELETE FROM notifications; DELETE FROM reading_plans; DELETE FROM chat_history;');
 
   console.log('📚 Adding books...');
+  const createdBooks = [];
   sampleBooks.forEach(book => {
-    BookModel.create(book);
-    console.log(`   ✅ "${book.title}"`);
+    const enrichment = (!book.chapters && enrichmentsByTitle[book.title]) ? enrichmentsByTitle[book.title] : {};
+    const created = BookModel.create({ ...book, ...enrichment });
+    createdBooks.push(created);
+    console.log(`   ✅ "${created.title}" (${created.edition || '1st'} ed.)`);
   });
 
-  console.log('\n👩‍🎓 Adding sample students...');
+  console.log('\n👩‍🎓 Adding sample students & librarian...');
+  const createdStudents = [];
   sampleStudents.forEach(student => {
-    StudentModel.create(student);
-    console.log(`   ✅ ${student.name} (${student.major})`);
+    const created = StudentModel.create(student);
+    createdStudents.push(created);
+    console.log(`   ✅ ${created.name} (${created.role})`);
   });
+
+  // Seed at least two students on the waitlist for Deep Learning (unavailable)
+  const dlBook = createdBooks.find(b => b.title === 'Deep Learning' && b.availableCopies === 0);
+  if (dlBook && createdStudents.length >= 2) {
+    WaitlistModel.add({ studentId: createdStudents[0].id, bookId: dlBook.id, studentName: createdStudents[0].name, bookTitle: dlBook.title });
+    WaitlistModel.add({ studentId: createdStudents[1].id, bookId: dlBook.id, studentName: createdStudents[1].name, bookTitle: dlBook.title });
+    console.log(`\n📋 Seeded 2 students onto waitlist for "${dlBook.title}"`);
+  }
 
   console.log(`\n✨ Seeding complete!`);
-  console.log(`   📖 ${sampleBooks.length} books added`);
-  console.log(`   🎓 ${sampleStudents.length} students added`);
+  console.log(`   📖 ${createdBooks.length} books added`);
+  console.log(`   🎓 ${createdStudents.length} users added`);
   console.log('\nRun "npm run dev" to start the server.\n');
 }
 

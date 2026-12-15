@@ -195,3 +195,53 @@ LibraryAI/
 ---
 
 Built with ❤️ using IBM Granite on watsonx.ai
+
+
+---
+
+## New Features (React + Express Primary App)
+
+All six features are implemented in the primary React + Express application backed by SQLite (`node:sqlite`):
+
+1. **Syllabus-to-Semester Reading Planner** (`/planner`) — Paste a syllabus, extract readings (IBM Granite with deterministic fallback), confirm/replace/clear catalog matches, and manage a week-by-week reading schedule.
+2. **Chapter-Level Book Finder** (`/catalog` → *Chapter Finder*) — Search structured chapter metadata (title, number, topics, edition, page range, source reference) with availability and format filters.
+3. **Smart Waitlist Offers** (`/reservations`) — 24-hour claim window, in-app notifications, atomic claim/decline, and automatic queue advancement on expiry.
+4. **Edition and Alternative Finder** (`/catalog` & `/planner` → *Find Alternatives*) — Ranks different editions separately from related substitutes using catalog evidence.
+5. **Librarian Demand Dashboard** (`/librarian`) — Role-protected (`librarian` JWT) aggregate demand metrics by title, subject, and date range with purchase suggestions and zero student PII.
+6. **Accessible Reading Preferences** (`/students` & `/catalog`) — Saved reading-format preferences (`accessible_ebook`, `audiobook`, `large_print`, `standard_print`) persisted per student and honored across catalog, chapter search, and alternatives.
+
+> Note: `streamlit_app/` is preserved for legacy startup; the six new features are available in the primary React + Express app.
+
+### Setup & Running
+
+```bash
+# Backend
+cd backend
+npm install
+npm run seed
+npm run dev
+
+# Frontend (in another terminal)
+cd frontend
+npm install
+npm start
+```
+
+### Testing
+
+```bash
+cd backend
+npm test
+
+cd frontend
+npm run build
+```
+
+### End-to-End Demo Walkthrough
+
+1. Open **Students** (`/students`), select **Alex Johnson**, and save an **Accessible E-book** preference.
+2. Open **Planner** (`/planner`), paste the sample syllabus, click **Extract Readings**, review matches, and click **Save Semester Plan**.
+3. Open **Catalog** (`/catalog`), toggle **Chapter Finder**, and search `backpropagation` to see chapter-level matches ranked first.
+4. Click **Find Alternatives** on *Deep Learning* (unavailable) to view *Neural Networks and Deep Learning* with catalog evidence and reserve it.
+5. In **Reservations** (`/reservations`), view waitlist offers/notifications and test **Claim Copy** / **Decline**.
+6. Switch profile to **Dr. Elena Vance** (Librarian) on `/students` and open **Librarian** (`/librarian`) to view aggregate demand.

@@ -14,6 +14,37 @@ export default function StudentsPage() {
     currentCourses: '', interests: '',
   });
   const [submitting, setSubmitting] = useState(false);
+  const [prefFormats, setPrefFormats] = useState([]);
+  const [strictFilter, setStrictFilter] = useState(false);
+  const [savingPrefs, setSavingPrefs] = useState(false);
+
+  useEffect(() => {
+    if (currentStudent?.preferences) {
+      setPrefFormats(currentStudent.preferences.preferredFormats || []);
+      setStrictFilter(Boolean(currentStudent.preferences.strictFormatFilter));
+    }
+  }, [currentStudent]);
+
+  const toggleFormat = (fmt) => {
+    setPrefFormats(prev => prev.includes(fmt) ? prev.filter(f => f !== fmt) : [...prev, fmt]);
+  };
+
+  const handleSavePreferences = async () => {
+    if (!currentStudent) return;
+    setSavingPrefs(true);
+    try {
+      const { data } = await studentAPI.updatePreferences(currentStudent.id, {
+        preferredFormats: prefFormats,
+        strictFormatFilter: strictFilter,
+      });
+      setCurrentStudent({ ...currentStudent, preferences: data });
+      toast.success('Accessible reading preferences saved!');
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to save preferences');
+    } finally {
+      setSavingPrefs(false);
+    }
+  };
 
   useEffect(() => { refreshStudents(); }, [refreshStudents]);
 
@@ -127,6 +158,39 @@ export default function StudentsPage() {
           </div>
         )}
       </div>
+
+      {currentStudent && (
+        <div className="card" style={{ marginTop: '24px', padding: '20px', background: '#fff', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+          <h3>♿ Accessible Reading Preferences ({currentStudent.name})</h3>
+          <p style={{ color: '#64748b', fontSize: '14px', marginBottom: '12px' }}>
+            Select your preferred reading formats. These preferences are saved to your profile and honored in the Catalog, Chapter Finder, and Alternatives.
+          </p>
+          <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', marginBottom: '12px' }}>
+            {[
+              { id: 'accessible_ebook', label: 'Accessible E-book' },
+              { id: 'audiobook', label: 'Audiobook' },
+              { id: 'large_print', label: 'Large Print' },
+              { id: 'standard_print', label: 'Standard Print' },
+            ].map(fmt => (
+              <label key={fmt.id} style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={prefFormats.includes(fmt.id)}
+                  onChange={() => toggleFormat(fmt.id)}
+                />
+                {fmt.label}
+              </label>
+            ))}
+          </div>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px', cursor: 'pointer' }}>
+            <input type="checkbox" checked={strictFilter} onChange={e => setStrictFilter(e.target.checked)} />
+            Apply strict format filter by default in Catalog
+          </label>
+          <button className="btn btn-primary btn-sm" onClick={handleSavePreferences} disabled={savingPrefs}>
+            {savingPrefs ? 'Saving...' : 'Save Preferences'}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

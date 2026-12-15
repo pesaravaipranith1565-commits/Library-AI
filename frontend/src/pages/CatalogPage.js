@@ -4,7 +4,7 @@ import { useLibrary } from '../context/LibraryContext';
 import { toast } from 'react-toastify';
 import './CatalogPage.css';
 
-function BookCard({ book, studentId, onReserved }) {
+function BookCard({ book, studentId, onReserved, onFindAlternatives }) {
   const [reserving, setReserving] = useState(false);
   const [waitlisting, setWaitlisting] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -85,6 +85,9 @@ function BookCard({ book, studentId, onReserved }) {
             {waitlisting ? <span className="loading-spinner" /> : '📋 Join Waitlist'}
           </button>
         )}
+        <button className="btn btn-secondary btn-sm" onClick={() => onFindAlternatives?.(book.id)}>
+          🔄 Find Alternatives
+        </button>
         <button className="btn btn-ghost btn-sm" onClick={() => setExpanded(!expanded)}>
           {expanded ? '▲ Less' : '▼ Details'}
         </button>
@@ -102,24 +105,45 @@ export default function CatalogPage() {
   const [subject, setSubject] = useState('');
   const [available, setAvailable] = useState(false);
   const [sort, setSort] = useState('');
+  const [format, setFormat] = useState('');
+  const [chapterMode, setChapterMode] = useState(false);
+  const [chapterResults, setChapterResults] = useState([]);
+  const [alternativesModal, setAlternativesModal] = useState(null);
   const [total, setTotal] = useState(0);
+
+  useEffect(() => {
+    if (currentStudent?.preferences?.strictFormatFilter && currentStudent?.preferences?.preferredFormats?.length > 0) {
+      setFormat(currentStudent.preferences.preferredFormats[0]);
+    }
+  }, [currentStudent]);
 
   const loadBooks = useCallback(async () => {
     setLoading(true);
     try {
-      const params = {};
-      if (search) params.search = search;
-      if (subject) params.subject = subject;
-      if (available) params.available = 'true';
-      if (sort) params.sort = sort;
+      if (chapterMode) {
+        const { data } = await bookAPI.searchChapters({
+          q: search,
+          ...(available && { available: 'true' }),
+          ...(format && { format }),
+        });
+        setChapterResults(data.results || []);
+        setTotal(data.total || 0);
+      } else {
+        const params = {};
+        if (search) params.search = search;
+        if (subject) params.subject = subject;
+        if (available) params.available = 'true';
+        if (sort) params.sort = sort;
+        if (format) params.format = format;
 
-      const { data } = await bookAPI.getAll(params);
-      setBooks(data.books);
-      setTotal(data.total);
+        const { data } = await bookAPI.getAll(params);
+        setBooks(data.books);
+        setTotal(data.total);
+      }
     } catch (err) {
-      toast.error('Failed to load books');
+      toast.error('Failed to load catalog');
     } finally { setLoading(false); }
-  }, [search, subject, available, sort]);
+  }, [search, subject, available, sort, format, chapterMode]);
 
   useEffect(() => { loadBooks(); }, [loadBooks]);
   useEffect(() => {
@@ -134,13 +158,26 @@ export default function CatalogPage() {
       </div>
 
       <div className="catalog-filters">
+        <button
+          className={`btn btn-sm ${chapterMode ? 'btn-primary' : 'btn-secondary'}`}
+          onClick={() => setChapterMode(!chapterMode)}
+        >
+          {chapterMode ? '📑 Chapter Finder: ON' : '📑 Chapter Finder'}
+        </button>
         <input
           className="search-input"
           type="text"
-          placeholder="🔍 Search by title, author, subject, keyword..."
+          placeholder={chapterMode ? '🔍 Search chapters & topics (e.g. backpropagation, dynamic programming)...' : '🔍 Search by title, author, subject, keyword...'}
           value={search}
           onChange={e => setSearch(e.target.value)}
         />
+        <select value={format} onChange={e => setFormat(e.target.value)}>
+          <option value="">All formats</option>
+          <option value="standard_print">Standard Print</option>
+          <option value="large_print">Large Print</option>
+          <option value="accessible_ebook">Accessible E-book</option>
+          <option value="audiobook">Audiobook</option>
+        </select>
         <select value={subject} onChange={e => setSubject(e.target.value)}>
           <option value="">All subjects</option>
           {subjects.map(s => <option key={s} value={s}>{s}</option>)}
@@ -155,8 +192,8 @@ export default function CatalogPage() {
           <input type="checkbox" checked={available} onChange={e => setAvailable(e.target.checked)} />
           Available only
         </label>
-        <button className="btn btn-ghost btn-sm" onClick={() => { setSearch(''); setSubject(''); setAvailable(false); setSort(''); }}>
-          ✕ Clear
+        <button className="btn btn-ghost btn-sm" onClick={() => { setSearch(''); setSubject(''); setFormat(''); setAvailable(false); setSort(''); }}>
+          ✕ Clear / Broaden
         </button>
       </div>
 
@@ -165,11 +202,46 @@ export default function CatalogPage() {
           <span className="loading-spinner" style={{ width: 36, height: 36, borderWidth: 3 }} />
           <p>Loading catalog...</p>
         </div>
+      ) : chapterMode ? (
+        chapterResults.length === 0 ? (
+          <div className="empty-state">
+            <div className="empty-icon">📑</div>
+            <h3>No chapter matches found</h3>
+            <p>Chapter TOC data may be unavailable for this query or format filter. Try broadening your search.</p>
+          </div>
+        ) : (
+          <div className="books-list">
+            {chapterResults.map((ch, idx) => (
+              <div key={`${ch.bookId}-${ch.chapterNumber || idx}`} className="book-card" style={{ padding: '16px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span className="badge badge-subject">{ch.matchType === 'chapter' ? 'Chapter Match' : 'Book-Level Match'}</span>
+                  <span className={`badge ${ch.availableCopies > 0 ? 'badge-available' : 'badge-unavailable'}`}>
+                    {ch.availableCopies > 0 ? `${ch.availableCopies} available` : 'Unavailable'}
+                  </span>
+                </div>
+                <h3 style={{ margin: '8px 0 4px' }}>
+                  {ch.chapterTitle ? `Ch. ${ch.chapterNumber}: ${ch.chapterTitle}` : ch.bookTitle}
+                </h3>
+                <p style={{ margin: '2px 0', color: '#475569' }}>
+                  <strong>{ch.bookTitle}</strong> by {ch.author} ({ch.edition} ed.)
+                </p>
+                <p style={{ margin: '4px 0', fontSize: '13px', color: '#64748b' }}>
+                  <strong>Reason:</strong> {ch.reason}
+                  {ch.pageRange && ` · Pages: ${ch.pageRange}`}
+                  {ch.sourceReference && ` · Source: ${ch.sourceReference}`}
+                </p>
+              </div>
+            ))}
+          </div>
+        )
       ) : books.length === 0 ? (
         <div className="empty-state">
           <div className="empty-icon">📚</div>
           <h3>No books found</h3>
           <p>Try adjusting your search or filters</p>
+          {format && (
+            <button className="btn btn-secondary btn-sm" onClick={() => setFormat('')}>Broaden Format Filter</button>
+          )}
         </div>
       ) : (
         <div className="books-list">
@@ -179,8 +251,59 @@ export default function CatalogPage() {
               book={book}
               studentId={currentStudent?.id}
               onReserved={loadBooks}
+              onFindAlternatives={async (bookId) => {
+                try {
+                  const prefs = currentStudent?.preferences?.preferredFormats || [];
+                  const { data } = await bookAPI.getAlternatives(bookId, prefs);
+                  setAlternativesModal(data);
+                } catch {
+                  toast.error('Failed to load alternatives');
+                }
+              }}
             />
           ))}
+        </div>
+      )}
+
+      {alternativesModal && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
+          <div style={{ background: '#fff', padding: '24px', borderRadius: '12px', maxWidth: '650px', width: '90%', maxHeight: '80vh', overflowY: 'auto' }}>
+            <h3>Alternatives for "{alternativesModal.sourceBook.title}"</h3>
+            {!alternativesModal.hasAlternatives ? (
+              <p>No useful edition or substitute matches found in the catalog.</p>
+            ) : (
+              alternativesModal.alternatives.map((alt, i) => (
+                <div key={i} style={{ padding: '12px', border: '1px solid #e2e8f0', borderRadius: '8px', marginBottom: '10px' }}>
+                  <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '10px', background: alt.type === 'different_edition' ? '#dbeafe' : '#fef3c7' }}>
+                    {alt.label}
+                  </span>
+                  <h4 style={{ margin: '6px 0' }}>{alt.book.title} ({alt.book.edition || '1st'} ed.)</h4>
+                  <p style={{ fontSize: '13px', color: '#475569', margin: '4px 0' }}>Evidence: {alt.evidence.join(' • ')}</p>
+                  <p style={{ fontSize: '12px', color: '#64748b', margin: '4px 0' }}>
+                    Exercises: {alt.differences.exercises} | Formats: {alt.differences.formats}
+                  </p>
+                  {alt.book.availableCopies > 0 && currentStudent && (
+                    <button
+                      className="btn btn-primary btn-sm"
+                      onClick={async () => {
+                        try {
+                          const { data } = await reservationAPI.create(currentStudent.id, alt.book.id);
+                          toast.success(data.message);
+                          setAlternativesModal(null);
+                          loadBooks();
+                        } catch (err) {
+                          toast.error(err.response?.data?.error || 'Reservation failed');
+                        }
+                      }}
+                    >
+                      Reserve Alternative ({alt.book.availableCopies} avail)
+                    </button>
+                  )}
+                </div>
+              ))
+            )}
+            <button className="btn btn-secondary" onClick={() => setAlternativesModal(null)}>Close</button>
+          </div>
         </div>
       )}
     </div>

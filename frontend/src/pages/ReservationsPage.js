@@ -8,6 +8,7 @@ export default function ReservationsPage() {
   const { currentStudent } = useLibrary();
   const [reservations, setReservations] = useState([]);
   const [waitlists, setWaitlists] = useState([]);
+  const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(false);
   const [tab, setTab] = useState('reservations');
 
@@ -16,24 +17,35 @@ export default function ReservationsPage() {
     setLoading(true);
     try {
       const { data } = await reservationAPI.getForStudent(currentStudent.id);
-      const active = data.filter(r => r.status === 'active');
-      const all = data;
-      setReservations(all);
+      setReservations(data);
 
-      // Fetch waitlist entries
-      const wData = [];
-      for (const r of active) {
-        if (r.bookId) {
-          const { data: wl } = await reservationAPI.getWaitlist(r.bookId);
-          const myPos = wl.waitlist.find(e => e.studentId === currentStudent.id);
-          if (myPos) wData.push({ ...myPos, book: r.book });
-        }
-      }
-      setWaitlists(wData);
+      const notifRes = await reservationAPI.getNotifications(currentStudent.id);
+      setNotifications(notifRes.data.notifications || []);
+      setWaitlists(notifRes.data.waitlistEntries || []);
     } catch (err) {
       toast.error('Failed to load reservations');
     } finally { setLoading(false); }
   }, [currentStudent]);
+
+  const handleClaimOffer = async (waitlistId) => {
+    try {
+      await reservationAPI.claimOffer(waitlistId, currentStudent.id);
+      toast.success('Offer claimed! Reservation created.');
+      load();
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to claim offer');
+    }
+  };
+
+  const handleDeclineOffer = async (waitlistId) => {
+    try {
+      await reservationAPI.declineOffer(waitlistId, currentStudent.id);
+      toast.info('Offer declined and passed to next student.');
+      load();
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to decline offer');
+    }
+  };
 
   useEffect(() => { load(); }, [load]);
 
@@ -82,6 +94,32 @@ export default function ReservationsPage() {
         <h1>📋 My Reservations</h1>
         <p>{currentStudent.name} · {active.length} active reservation(s)</p>
       </div>
+
+      {waitlists.filter(w => w.status === 'offered').length > 0 && (
+        <div style={{ marginBottom: '20px', padding: '16px', background: '#fef3c7', border: '1px solid #f59e0b', borderRadius: '10px' }}>
+          <h3 style={{ margin: '0 0 10px' }}>🔔 Active Waitlist Offers</h3>
+          {waitlists.filter(w => w.status === 'offered').map(offer => (
+            <div key={offer.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid #fde68a' }}>
+              <div>
+                <strong>{offer.bookTitle || offer.bookId}</strong>
+                <div style={{ fontSize: '13px', color: '#92400e' }}>
+                  Queue #{offer.position} · Expires: {offer.offerExpiresAt ? new Date(offer.offerExpiresAt).toLocaleString() : '24h'}
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button className="btn btn-primary btn-sm" onClick={() => handleClaimOffer(offer.id)}>Claim Copy</button>
+                <button className="btn btn-secondary btn-sm" onClick={() => handleDeclineOffer(offer.id)}>Decline</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {notifications.filter(n => n.status === 'unread').length > 0 && (
+        <div style={{ marginBottom: '16px', padding: '12px', background: '#eff6ff', borderRadius: '8px', fontSize: '13px' }}>
+          <strong>Notifications:</strong> {notifications.filter(n => n.status === 'unread').map(n => n.message).join(' | ')}
+        </div>
+      )}
 
       <div className="res-tabs">
         <button className={`tab-btn ${tab === 'reservations' ? 'active' : ''}`} onClick={() => setTab('reservations')}>

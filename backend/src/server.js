@@ -9,6 +9,9 @@ const bookRoutes = require('./routes/bookRoutes');
 const studentRoutes = require('./routes/studentRoutes');
 const agentRoutes = require('./routes/agentRoutes');
 const reservationRoutes = require('./routes/reservationRoutes');
+const authRoutes = require('./routes/authRoutes');
+const planRoutes = require('./routes/planRoutes');
+const librarianRoutes = require('./routes/librarianRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -44,10 +47,13 @@ app.get('/health', (req, res) => {
 });
 
 // API routes
+app.use('/api/auth', authRoutes);
 app.use('/api/books', bookRoutes);
 app.use('/api/students', studentRoutes);
 app.use('/api/agent', agentRoutes);
 app.use('/api/reservations', reservationRoutes);
+app.use('/api/plans', planRoutes);
+app.use('/api/librarian', librarianRoutes);
 
 // 404 handler
 app.use((req, res) => {
@@ -63,10 +69,12 @@ app.use((err, req, res, next) => {
   });
 });
 
-app.listen(PORT, () => {
-  console.log(`\n🚀 Library AI Agent Server running on http://localhost:${PORT}`);
-  console.log(`📚 IBM Granite integration: ${process.env.WATSONX_API_KEY ? '✅ Ready' : '⚠️  Missing credentials'}`);
-  console.log(`🌐 Frontend: ${process.env.FRONTEND_URL || 'http://localhost:3000'}\n`);
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`\n🚀 Library AI Agent Server running on http://localhost:${PORT}`);
+    console.log(`📚 IBM Granite integration: ${process.env.WATSONX_API_KEY ? '✅ Ready' : '⚠️  Missing credentials'}`);
+    console.log(`🌐 Frontend: ${process.env.FRONTEND_URL || 'http://localhost:3000'}\n`);
+  });
+}
 
 module.exports = app;

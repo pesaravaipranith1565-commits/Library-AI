@@ -1,7 +1,8 @@
 // Reservation & Waitlist routes
 const express = require('express');
 const router = express.Router();
-const { BookModel, StudentModel, ReservationModel, WaitlistModel } = require('../models/database');
+const { BookModel, StudentModel, ReservationModel, WaitlistModel, NotificationModel, runTransaction } = require('../models/database');
+const waitlistService = require('../services/waitlistService');
 
 // POST /api/reservations — reserve a book
 router.post('/', (req, res) => {
@@ -78,20 +79,17 @@ router.delete('/:id', (req, res) => {
     }
 
     ReservationModel.cancel(req.params.id);
-    BookModel.incrementAvailable(reservation.bookId);
+    const releaseResult = waitlistService.releaseCopyAndOffer(reservation.bookId);
 
-    // Check waitlist and notify
-    const waitlist = WaitlistModel.getForBook(reservation.bookId);
     let waitlistNotice = null;
-    if (waitlist.length > 0) {
-      const nextInLine = waitlist[0];
-      const nextStudent = StudentModel.findById(nextInLine.studentId);
-      waitlistNotice = `${nextStudent?.name || 'Next student'} on the waitlist has been notified.`;
+    if (releaseResult.offer) {
+      waitlistNotice = `${releaseResult.offer.studentName || 'Next student'} has been sent a 24-hour waitlist offer.`;
     }
 
     res.json({
       message: 'Reservation cancelled',
       ...(waitlistNotice && { waitlistNotice }),
+      offer: releaseResult.offer || null,
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -116,12 +114,12 @@ router.post('/waitlist', (req, res) => {
       return res.status(400).json({ error: 'Book is currently available — you can reserve it directly' });
     }
 
-    if (WaitlistModel.isOnWaitlist(bookId, studentId)) {
-      const position = WaitlistModel.getPosition(bookId, studentId);
-      return res.status(409).json({ error: `You are already on the waitlist at position #${position}` });
+    const existing = WaitlistModel.getForBook(bookId).find(w => w.studentId === studentId);
+    if (existing) {
+      return res.status(409).json({ error: `You are already on the waitlist at position #${existing.position}` });
     }
 
-    const entry = WaitlistModel.join(bookId, studentId);
+    const entry = WaitlistModel.add({ studentId, bookId, studentName: student.name, bookTitle: book.title });
     const waitlistSize = WaitlistModel.getForBook(bookId).length;
     const estimatedWait = waitlistSize * 14; // ~14 days per person
 
@@ -153,11 +151,48 @@ router.get('/waitlist/:bookId', (req, res) => {
 router.delete('/waitlist/:bookId/:studentId', (req, res) => {
   try {
     const { bookId, studentId } = req.params;
-    if (!WaitlistModel.isOnWaitlist(bookId, studentId)) {
+    const entry = WaitlistModel.getForBook(bookId).find(w => w.studentId === studentId);
+    if (!entry) {
       return res.status(404).json({ error: 'You are not on the waitlist for this book' });
     }
-    WaitlistModel.remove(bookId, studentId);
+    WaitlistModel.remove(entry.id);
     res.json({ message: 'Removed from waitlist' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/reservations/waitlist/:id/claim — claim an active waitlist offer
+router.post('/waitlist/:id/claim', (req, res) => {
+  try {
+    const { studentId } = req.body;
+    if (!studentId) return res.status(400).json({ error: 'studentId is required' });
+    const result = waitlistService.claimOffer(req.params.id, studentId);
+    res.json(result);
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message });
+  }
+});
+
+// POST /api/reservations/waitlist/:id/decline — decline an active waitlist offer
+router.post('/waitlist/:id/decline', (req, res) => {
+  try {
+    const { studentId } = req.body;
+    if (!studentId) return res.status(400).json({ error: 'studentId is required' });
+    const result = waitlistService.declineOffer(req.params.id, studentId);
+    res.json(result);
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message });
+  }
+});
+
+// GET /api/reservations/notifications/:studentId — student's waitlist notifications & active offers
+router.get('/notifications/:studentId', (req, res) => {
+  try {
+    waitlistService.processExpiredOffers();
+    const notifications = NotificationModel.findForStudent(req.params.studentId);
+    const waitlistEntries = WaitlistModel.getForStudent(req.params.studentId);
+    res.json({ notifications, waitlistEntries });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

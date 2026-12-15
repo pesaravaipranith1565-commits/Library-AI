@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "seed": "node src/data/seed.js"
+    "seed": "node src/data/seed.js",
+    "test": "node --test tests/features.test.js"
   },
   "dependencies": {
     "@ibm-cloud/watsonx-ai": "^1.1.2",

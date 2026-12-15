@@ -1,0 +1,2 @@
+# This file ensures the data/ directory exists in the repo.
+# db.json (the actual database) is gitignored and auto-created on first run.

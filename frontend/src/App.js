@@ -6,6 +6,8 @@ import CatalogPage from './pages/CatalogPage';
 import StudentsPage from './pages/StudentsPage';
 import ReservationsPage from './pages/ReservationsPage';
 import DashboardPage from './pages/DashboardPage';
+import PlannerPage from './pages/PlannerPage';
+import LibrarianPage from './pages/LibrarianPage';
 import './App.css';
 
 function NavBar() {
@@ -34,9 +36,17 @@ function NavBar() {
         <NavLink to="/reservations" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
           📋 Reservations
         </NavLink>
+        <NavLink to="/planner" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+          📅 Planner
+        </NavLink>
         <NavLink to="/students" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
           👥 Students
         </NavLink>
+        {currentStudent?.role === 'librarian' && (
+          <NavLink to="/librarian" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+            📊 Librarian
+          </NavLink>
+        )}
       </div>
 
       <div className="navbar-profile">
@@ -67,7 +77,9 @@ function App() {
               <Route path="/chat" element={<ChatPage />} />
               <Route path="/catalog" element={<CatalogPage />} />
               <Route path="/reservations" element={<ReservationsPage />} />
+              <Route path="/planner" element={<PlannerPage />} />
               <Route path="/students" element={<StudentsPage />} />
+              <Route path="/librarian" element={<LibrarianPage />} />
             </Routes>
           </main>
           <footer className="app-footer">

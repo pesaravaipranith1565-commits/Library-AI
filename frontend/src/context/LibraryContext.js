@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { studentAPI } from '../services/api';
+import { studentAPI, authAPI } from '../services/api';
 
 const LibraryContext = createContext(null);
 
@@ -13,8 +13,11 @@ export function LibraryProvider({ children }) {
       const { data } = await studentAPI.getById(id);
       setCurrentStudent(data);
       localStorage.setItem('libraryai_student_id', id);
+      const authRes = await authAPI.login(id);
+      localStorage.setItem('library_auth_token', authRes.data.token);
     } catch {
       localStorage.removeItem('libraryai_student_id');
+      localStorage.removeItem('library_auth_token');
     }
   }, []);
 
@@ -24,12 +27,17 @@ export function LibraryProvider({ children }) {
     if (savedId) loadStudent(savedId);
   }, [loadStudent]);
 
-  const selectStudent = useCallback((student) => {
+  const selectStudent = useCallback(async (student) => {
     setCurrentStudent(student);
     if (student) {
       localStorage.setItem('libraryai_student_id', student.id);
+      try {
+        const authRes = await authAPI.login(student.id);
+        localStorage.setItem('library_auth_token', authRes.data.token);
+      } catch {}
     } else {
       localStorage.removeItem('libraryai_student_id');
+      localStorage.removeItem('library_auth_token');
     }
   }, []);
 

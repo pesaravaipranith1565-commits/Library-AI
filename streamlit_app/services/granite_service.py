@@ -1,25 +1,116 @@
 """
 IBM watsonx.ai Granite Service (Python)
 Uses ibm-watsonx-ai SDK with ibm/granite-4-h-small model
+
+Token-efficient caching:
+  - Disk cache (cache.json) — persists across restarts, saves tokens permanently
+  - st.cache_data (in-memory) — fast lookup within a session
+  - Every cache hit = 0 tokens consumed
 """
 
 import os
 import json
 import re
+import hashlib
 import streamlit as st
 from ibm_watsonx_ai import Credentials
 from ibm_watsonx_ai.foundation_models import ModelInference
 from ibm_watsonx_ai.foundation_models.schema import TextChatParameters
+
+# ── Cache file path ────────────────────────────────────────────────────────────
+
+_BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_CACHE_PATH = os.path.join(_BASE_DIR, "data", "granite_cache.json")
+
+os.makedirs(os.path.dirname(_CACHE_PATH), exist_ok=True)
+
+
+def _load_cache() -> dict:
+    """Load the persistent disk cache."""
+    if os.path.exists(_CACHE_PATH):
+        try:
+            with open(_CACHE_PATH, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            pass
+    return {}
+
+
+def _save_cache(cache: dict):
+    """Save the persistent disk cache."""
+    try:
+        with open(_CACHE_PATH, "w", encoding="utf-8") as f:
+            json.dump(cache, f, indent=2, ensure_ascii=False)
+    except Exception:
+        pass
+
+
+def _cache_key(system_prompt: str, user_prompt: str, max_tokens: int) -> str:
+    """Generate a deterministic cache key from the prompt inputs."""
+    raw = f"{system_prompt}||{user_prompt}||{max_tokens}"
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+
+
+def _record_hit():
+    """Increment session-level cache hit counter."""
+    if "granite_cache_hits" not in st.session_state:
+        st.session_state.granite_cache_hits = 0
+    if "granite_api_calls" not in st.session_state:
+        st.session_state.granite_api_calls = 0
+    st.session_state.granite_cache_hits += 1
+
+
+def _record_api_call(tokens_used: int = 0):
+    """Increment session-level API call counter."""
+    if "granite_cache_hits" not in st.session_state:
+        st.session_state.granite_cache_hits = 0
+    if "granite_api_calls" not in st.session_state:
+        st.session_state.granite_api_calls = 0
+    if "granite_tokens_used" not in st.session_state:
+        st.session_state.granite_tokens_used = 0
+    st.session_state.granite_api_calls += 1
+    st.session_state.granite_tokens_used += tokens_used
+
+
+def get_cache_stats() -> dict:
+    """Return cache hit/miss stats for display."""
+    hits  = st.session_state.get("granite_cache_hits", 0)
+    calls = st.session_state.get("granite_api_calls", 0)
+    tokens = st.session_state.get("granite_tokens_used", 0)
+    total = hits + calls
+    hit_rate = round((hits / total * 100) if total > 0 else 0, 1)
+
+    # Count total entries in disk cache
+    disk_cache = _load_cache()
+    return {
+        "cache_hits":    hits,
+        "api_calls":     calls,
+        "total_requests": total,
+        "hit_rate_pct":  hit_rate,
+        "tokens_used":   tokens,
+        "disk_entries":  len(disk_cache),
+        "tokens_saved":  hits * 400,  # conservative estimate: ~400 tokens per cached call
+    }
+
+
+def clear_cache():
+    """Wipe the disk cache and reset session counters."""
+    if os.path.exists(_CACHE_PATH):
+        os.remove(_CACHE_PATH)
+    st.session_state.granite_cache_hits = 0
+    st.session_state.granite_api_calls  = 0
+    st.session_state.granite_tokens_used = 0
+
 
 # ── Singleton client ───────────────────────────────────────────────────────────
 
 @st.cache_resource(show_spinner=False)
 def get_granite_model():
     """Lazy-load and cache the IBM Granite model instance."""
-    api_key = st.secrets.get("WATSONX_API_KEY", os.getenv("WATSONX_API_KEY", ""))
+    api_key    = st.secrets.get("WATSONX_API_KEY",    os.getenv("WATSONX_API_KEY", ""))
     project_id = st.secrets.get("WATSONX_PROJECT_ID", os.getenv("WATSONX_PROJECT_ID", ""))
-    url = st.secrets.get("WATSONX_URL", os.getenv("WATSONX_URL", "https://us-south.ml.cloud.ibm.com"))
-    model_id = st.secrets.get("GRANITE_MODEL_ID", os.getenv("GRANITE_MODEL_ID", "ibm/granite-4-h-small"))
+    url        = st.secrets.get("WATSONX_URL",        os.getenv("WATSONX_URL", "https://us-south.ml.cloud.ibm.com"))
+    model_id   = st.secrets.get("GRANITE_MODEL_ID",   os.getenv("GRANITE_MODEL_ID", "ibm/granite-4-h-small"))
 
     if not api_key or not project_id:
         raise ValueError("IBM watsonx.ai credentials missing. Set WATSONX_API_KEY and WATSONX_PROJECT_ID in .streamlit/secrets.toml")
@@ -28,10 +119,34 @@ def get_granite_model():
     return ModelInference(model_id=model_id, credentials=creds, project_id=project_id)
 
 
-def chat_with_granite(system_prompt: str, user_prompt: str, max_tokens: int = 512, temperature: float = 0.7) -> str:
-    """Send a chat request to IBM Granite and return the response text."""
+def chat_with_granite(
+    system_prompt: str,
+    user_prompt: str,
+    max_tokens: int = 512,
+    temperature: float = 0.7,
+    use_cache: bool = True,
+) -> str:
+    """
+    Send a chat request to IBM Granite and return the response text.
+
+    Caching strategy:
+      1. Check disk cache (persistent, cross-session) — 0 tokens consumed on hit
+      2. If miss, call IBM Granite API and save result to disk cache
+      Temperature > 0.5 calls are still cached because outputs are stable
+      enough for library recommendations and summaries.
+    """
+    key = _cache_key(system_prompt, user_prompt, max_tokens)
+
+    # ── 1. Disk cache lookup ──────────────────────────────────────────────────
+    if use_cache:
+        disk_cache = _load_cache()
+        if key in disk_cache:
+            _record_hit()
+            return disk_cache[key]
+
+    # ── 2. Live IBM Granite API call ──────────────────────────────────────────
     try:
-        model = get_granite_model()
+        model  = get_granite_model()
         params = TextChatParameters(max_tokens=max_tokens, temperature=temperature)
         response = model.chat(
             messages=[
@@ -40,7 +155,19 @@ def chat_with_granite(system_prompt: str, user_prompt: str, max_tokens: int = 51
             ],
             params=params,
         )
-        return response["choices"][0]["message"]["content"].strip()
+        result = response["choices"][0]["message"]["content"].strip()
+
+        # Estimate tokens: ~1 token per 4 chars of input + output
+        est_tokens = (len(system_prompt) + len(user_prompt) + len(result)) // 4
+        _record_api_call(est_tokens)
+
+        # ── 3. Save to disk cache ─────────────────────────────────────────────
+        if use_cache and result:
+            disk_cache = _load_cache()
+            disk_cache[key] = result
+            _save_cache(disk_cache)
+
+        return result
     except Exception as e:
         st.error(f"IBM Granite error: {e}")
         return ""
