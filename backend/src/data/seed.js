@@ -420,10 +420,17 @@ async function seed() {
 
   // Seed at least two students on the waitlist for Deep Learning (unavailable)
   const dlBook = createdBooks.find(b => b.title === 'Deep Learning' && b.availableCopies === 0);
-  if (dlBook && createdStudents.length >= 2) {
+  if (dlBook && createdStudents.length >= 3) {
+    const { ReservationModel } = require('../models/database');
+    ReservationModel.create({
+      studentId: createdStudents[2].id,
+      bookId: dlBook.id,
+      bookTitle: dlBook.title,
+      studentName: createdStudents[2].name,
+    });
     WaitlistModel.add({ studentId: createdStudents[0].id, bookId: dlBook.id, studentName: createdStudents[0].name, bookTitle: dlBook.title });
     WaitlistModel.add({ studentId: createdStudents[1].id, bookId: dlBook.id, studentName: createdStudents[1].name, bookTitle: dlBook.title });
-    console.log(`\n📋 Seeded 2 students onto waitlist for "${dlBook.title}"`);
+    console.log(`\n📋 Seeded 1 demo reservation (James Chen) & 2 students onto waitlist for "${dlBook.title}"`);
   }
 
   console.log(`\n✨ Seeding complete!`);

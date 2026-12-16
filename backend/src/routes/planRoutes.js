@@ -120,16 +120,28 @@ router.post('/extract', async (req, res) => {
     if (process.env.WATSONX_API_KEY && process.env.WATSONX_PROJECT_ID) {
       try {
         const aiResult = await granite.analyzeSyllabus(syllabusText);
-        if (aiResult && Array.isArray(aiResult.books) && aiResult.books.length > 0) {
-          extracted = aiResult.books.map(b => ({
-            title: b.title || b,
-            author: b.author || null,
-            chapter: b.chapter || null,
-            weekNumber: b.weekNumber ?? null,
-            dueDate: b.dueDate || null,
-            required: b.required ?? null,
-          }));
-          usedGranite = true;
+        if (aiResult) {
+          const reqList = Array.isArray(aiResult.requiredBooks)
+            ? aiResult.requiredBooks.map(b => ({ ...(typeof b === 'string' ? { title: b } : b), required: true }))
+            : [];
+          const recList = Array.isArray(aiResult.recommendedBooks)
+            ? aiResult.recommendedBooks.map(b => ({ ...(typeof b === 'string' ? { title: b } : b), required: false }))
+            : [];
+          const fallbackList = Array.isArray(aiResult.books)
+            ? aiResult.books.map(b => (typeof b === 'string' ? { title: b } : b))
+            : [];
+          const combined = [...reqList, ...recList, ...fallbackList];
+          if (combined.length > 0) {
+            extracted = combined.map(b => ({
+              title: b.title || String(b),
+              author: b.author || null,
+              chapter: b.chapter || null,
+              weekNumber: b.weekNumber ?? null,
+              dueDate: b.dueDate || null,
+              required: b.required ?? null,
+            }));
+            usedGranite = true;
+          }
         }
       } catch (err) {
         console.warn('[Syllabus Extract] Granite fallback:', err.message);

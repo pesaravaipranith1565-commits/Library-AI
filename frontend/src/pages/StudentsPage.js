@@ -7,8 +7,11 @@ import './StudentsPage.css';
 const MAJORS = ['Computer Science', 'Data Science', 'Artificial Intelligence', 'Mathematics', 'Physics', 'Electrical Engineering', 'Business Administration', 'Economics', 'Information Technology', 'Other'];
 
 export default function StudentsPage() {
-  const { currentStudent, setCurrentStudent, allStudents, refreshStudents } = useLibrary();
+  const { currentStudent, setCurrentStudent, signIn, signOut, allStudents, refreshStudents } = useLibrary();
   const [showForm, setShowForm] = useState(false);
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loggingIn, setLoggingIn] = useState(false);
   const [form, setForm] = useState({
     name: '', email: '', studentId: '', major: 'Computer Science', year: 1,
     currentCourses: '', interests: '',
@@ -69,8 +72,53 @@ export default function StudentsPage() {
     } finally { setSubmitting(false); }
   };
 
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    if (!loginEmail || !loginPassword) return toast.error('Email and password are required');
+    setLoggingIn(true);
+    try {
+      const user = await signIn(loginEmail, loginPassword);
+      toast.success(`Signed in as ${user.name}`);
+      setLoginPassword('');
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Sign-in failed');
+    } finally {
+      setLoggingIn(false);
+    }
+  };
+
   return (
     <div className="students-page">
+      <div className="card" style={{ padding: '16px', background: '#fff', borderRadius: '10px', border: '1px solid #e2e8f0', marginBottom: '20px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+          <form onSubmit={handleLogin} style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <strong>Sign In:</strong>
+            <input
+              type="email"
+              placeholder="Email (e.g. alex.johnson@university.edu)"
+              value={loginEmail}
+              onChange={e => setLoginEmail(e.target.value)}
+              style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+            />
+            <input
+              type="password"
+              placeholder="Password"
+              value={loginPassword}
+              onChange={e => setLoginPassword(e.target.value)}
+              style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+            />
+            <button type="submit" className="btn btn-primary btn-sm" disabled={loggingIn}>
+              {loggingIn ? 'Signing in...' : 'Sign In'}
+            </button>
+          </form>
+          {currentStudent && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <span style={{ fontSize: '13px', color: '#475569' }}>Signed in: <strong>{currentStudent.name}</strong> ({currentStudent.role})</span>
+              <button className="btn btn-secondary btn-sm" onClick={() => { signOut(); toast.info('Signed out'); }}>Sign Out</button>
+            </div>
+          )}
+        </div>
+      </div>
       <div className="page-header">
         <div>
           <h1>👥 Student Profiles</h1>

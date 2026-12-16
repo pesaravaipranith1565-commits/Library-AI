@@ -6,11 +6,17 @@ const { BookModel } = require('../models/database');
  * Ranks relevant chapter matches ahead of broad book-level matches.
  * Never invents page numbers or chapter contents.
  */
-function searchChapters(query, { availableOnly = false, format = null } = {}) {
+const STOP_WORDS = new Set([
+  'show', 'me', 'a', 'an', 'the', 'chapter', 'chapters', 'on', 'about',
+  'for', 'in', 'of', 'to', 'find', 'book', 'books', 'with', 'and', 'or', 'is', 'that', 'covers',
+]);
+
+function searchChapters(query, { availableOnly = false, format = null, formats = null } = {}) {
   const q = (query || '').trim().toLowerCase();
+  const activeFormats = Array.isArray(formats) && formats.length > 0 ? formats : (format ? [format] : null);
   let books = BookModel.findAll({
     available: availableOnly,
-    format: format || undefined,
+    formats: activeFormats || undefined,
   });
 
   if (!q) {
@@ -45,7 +51,9 @@ function searchChapters(query, { availableOnly = false, format = null } = {}) {
     };
   }
 
-  const terms = q.split(/\s+/).filter(Boolean);
+  const rawTerms = q.replace(/[^a-z0-9\s-]/g, ' ').split(/\s+/).filter(Boolean);
+  const filteredTerms = rawTerms.filter(t => !STOP_WORDS.has(t));
+  const terms = filteredTerms.length > 0 ? filteredTerms : rawTerms;
   const chapterResults = [];
   const bookResults = [];
 
@@ -169,13 +177,20 @@ function findAlternatives(bookId, { preferredFormats = [] } = {}) {
   const substitutes = [];
 
   for (const candidate of allBooks) {
+    const hasConflictingWorkId = Boolean(source.workId && candidate.workId && source.workId !== candidate.workId);
     const isSameWork = Boolean(source.workId && candidate.workId && source.workId === candidate.workId);
     const sameTitle = source.title.toLowerCase() === candidate.title.toLowerCase();
+    const sameAuthor = source.author && candidate.author && (
+      source.author.toLowerCase() === candidate.author.toLowerCase() ||
+      source.author.toLowerCase().includes(candidate.author.toLowerCase()) ||
+      candidate.author.toLowerCase().includes(source.author.toLowerCase())
+    );
+    const corroboratedSameWork = !hasConflictingWorkId && (isSameWork || (sameTitle && sameAuthor));
 
-    if (isSameWork || sameTitle) {
+    if (corroboratedSameWork) {
       const evidence = [];
       if (isSameWork) evidence.push(`Verified same work (${source.workId})`);
-      if (sameTitle) evidence.push('Matching title');
+      else evidence.push('Matching title and author');
       if (candidate.availableCopies > 0) evidence.push(`${candidate.availableCopies} copy/copies available now`);
 
       editions.push({

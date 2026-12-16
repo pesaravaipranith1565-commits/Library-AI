@@ -7,12 +7,13 @@ const catalogService = require('../services/catalogService');
 // GET /api/books — list/search books
 router.get('/', (req, res) => {
   try {
-    const { search, subject, available, sort, format } = req.query;
+    const { search, subject, available, sort, format, formats } = req.query;
     const filters = {};
     if (search) filters.search = search;
     if (subject) filters.subject = subject;
     if (available === 'true') filters.available = true;
-    if (format) filters.format = format;
+    if (formats) filters.formats = String(formats).split(',').map(s => s.trim()).filter(Boolean);
+    else if (format) filters.format = format;
 
     let books = BookModel.findAll(filters);
 
@@ -58,10 +59,12 @@ router.get('/subjects', (req, res) => {
 // GET /api/books/chapters/search — Chapter-Level Book Finder
 router.get('/chapters/search', (req, res) => {
   try {
-    const { q, available, format } = req.query;
+    const { q, available, format, formats } = req.query;
+    const parsedFormats = formats ? String(formats).split(',').map(s => s.trim()).filter(Boolean) : null;
     const result = catalogService.searchChapters(q || '', {
       availableOnly: available === 'true',
       format: format || null,
+      formats: parsedFormats,
     });
     res.json(result);
   } catch (err) {

@@ -8,39 +8,54 @@ export function LibraryProvider({ children }) {
   const [allStudents, setAllStudents] = useState([]);
   const [loading, setLoading] = useState(false);
 
-  const loadStudent = useCallback(async (id) => {
-    try {
-      const { data } = await studentAPI.getById(id);
-      setCurrentStudent(data);
-      localStorage.setItem('libraryai_student_id', id);
-    } catch {
-      localStorage.removeItem('libraryai_student_id');
-      localStorage.removeItem('library_auth_token');
-    }
-  }, []);
-
-  // Persist selected student in localStorage
+  // Restore verified session on reload
   useEffect(() => {
-    const savedId = localStorage.getItem('libraryai_student_id');
-    if (savedId) loadStudent(savedId);
-  }, [loadStudent]);
-
-  const selectStudent = useCallback((student) => {
-    setCurrentStudent(student);
-    if (student) {
-      localStorage.setItem('libraryai_student_id', student.id);
-    } else {
-      localStorage.removeItem('libraryai_student_id');
-      localStorage.removeItem('library_auth_token');
+    const token = localStorage.getItem('library_auth_token');
+    if (token) {
+      authAPI.me()
+        .then(({ data }) => {
+          setCurrentStudent(data);
+          localStorage.setItem('libraryai_student_id', data.id);
+        })
+        .catch(() => {
+          localStorage.removeItem('library_auth_token');
+          localStorage.removeItem('libraryai_student_id');
+          setCurrentStudent(null);
+        });
     }
   }, []);
 
   const signIn = useCallback(async (email, password) => {
+    localStorage.removeItem('library_auth_token');
+    localStorage.removeItem('libraryai_student_id');
     const { data } = await authAPI.login(email, password);
     localStorage.setItem('library_auth_token', data.token);
     localStorage.setItem('libraryai_student_id', data.user.id);
     setCurrentStudent(data.user);
     return data.user;
+  }, []);
+
+  const signOut = useCallback(() => {
+    localStorage.removeItem('library_auth_token');
+    localStorage.removeItem('libraryai_student_id');
+    setCurrentStudent(null);
+  }, []);
+
+  const selectStudent = useCallback(async (student) => {
+    localStorage.removeItem('library_auth_token');
+    localStorage.removeItem('libraryai_student_id');
+    if (student) {
+      try {
+        const authRes = await authAPI.login(student.email, 'demo1234');
+        localStorage.setItem('library_auth_token', authRes.data.token);
+        localStorage.setItem('libraryai_student_id', student.id);
+        setCurrentStudent(authRes.data.user);
+      } catch {
+        setCurrentStudent(null);
+      }
+    } else {
+      setCurrentStudent(null);
+    }
   }, []);
 
   const refreshStudents = useCallback(async () => {
@@ -59,6 +74,7 @@ export function LibraryProvider({ children }) {
       currentStudent,
       setCurrentStudent: selectStudent,
       signIn,
+      signOut,
       allStudents,
       refreshStudents,
       loading,

@@ -165,17 +165,6 @@ function initDatabase(dbPath = DEFAULT_DB_PATH) {
     );
   `);
 
-  // Safe schema migration for existing SQLite databases missing passwordHash
-  const studentCols = db.prepare('PRAGMA table_info(students)').all();
-  if (!studentCols.some(c => c.name === 'passwordHash')) {
-    db.exec('ALTER TABLE students ADD COLUMN passwordHash TEXT;');
-    const existingRows = db.prepare('SELECT id FROM students WHERE passwordHash IS NULL').all();
-    const updateStmt = db.prepare('UPDATE students SET passwordHash = ? WHERE id = ?');
-    for (const row of existingRows) {
-      updateStmt.run(hashPassword('demo1234'), row.id);
-    }
-  }
-
   return db;
 }
 
@@ -313,9 +302,9 @@ function hydrateBook(row) {
   };
 }
 
-function hydrateStudent(row, includeAuth = false) {
+function hydrateStudent(row) {
   if (!row) return null;
-  const hydrated = {
+  return {
     ...row,
     currentCourses: safeJsonParse(row.currentCourses, []),
     interests: safeJsonParse(row.interests, []),
@@ -323,10 +312,6 @@ function hydrateStudent(row, includeAuth = false) {
     reservedBooks: safeJsonParse(row.reservedBooks, []),
     preferences: safeJsonParse(row.preferences, { preferredFormats: [], strictFormatFilter: false, accessibilityNeeds: [] }),
   };
-  if (!includeAuth) {
-    delete hydrated.passwordHash;
-  }
-  return hydrated;
 }
 
 function hydratePlan(row) {
@@ -351,9 +336,12 @@ const BookModel = {
     if (filters.available) {
       books = books.filter(b => b.availableCopies > 0);
     }
-    if (filters.format) {
-      const fmt = filters.format.toLowerCase();
-      books = books.filter(b => (b.formats || []).some(f => (f.format || '').toLowerCase() === fmt));
+    if (filters.formats && Array.isArray(filters.formats) && filters.formats.length > 0) {
+      const fmts = new Set(filters.formats.map(f => String(f).toLowerCase()));
+      books = books.filter(b => (b.formats || []).some(f => fmts.has((f.format || '').toLowerCase())));
+    } else if (filters.format) {
+      const fmts = new Set(String(filters.format).split(',').map(f => f.trim().toLowerCase()).filter(Boolean));
+      books = books.filter(b => (b.formats || []).some(f => fmts.has((f.format || '').toLowerCase())));
     }
     if (filters.search) {
       const q = filters.search.toLowerCase();
@@ -526,11 +514,6 @@ const StudentModel = {
   findByEmail(email) {
     const conn = getDb();
     return hydrateStudent(conn.prepare('SELECT * FROM students WHERE LOWER(email) = LOWER(?)').get(email));
-  },
-
-  findByEmailWithAuth(email) {
-    const conn = getDb();
-    return hydrateStudent(conn.prepare('SELECT * FROM students WHERE LOWER(email) = LOWER(?)').get(email), true);
   },
 
   create(studentData) {

@@ -5,12 +5,16 @@ const { BookModel, StudentModel, ReservationModel, WaitlistModel, NotificationMo
 const waitlistService = require('../services/waitlistService');
 const { requireAuth } = require('../middleware/auth');
 
-// POST /api/reservations — reserve a book
-router.post('/', (req, res) => {
+// POST /api/reservations — reserve a book (authenticated owner or librarian)
+router.post('/', requireAuth, (req, res) => {
   try {
-    const { studentId, bookId } = req.body;
+    const studentId = req.body.studentId || req.user.id;
+    const { bookId } = req.body;
     if (!studentId || !bookId) {
       return res.status(400).json({ error: 'studentId and bookId are required' });
+    }
+    if (req.user.id !== studentId && req.user.role !== 'librarian') {
+      return res.status(403).json({ error: 'Forbidden: Cannot reserve for another student' });
     }
 
     const student = StudentModel.findById(studentId);
@@ -56,9 +60,12 @@ router.post('/', (req, res) => {
   }
 });
 
-// GET /api/reservations/student/:studentId — student's reservations
-router.get('/student/:studentId', (req, res) => {
+// GET /api/reservations/student/:studentId — student's reservations (owner or librarian)
+router.get('/student/:studentId', requireAuth, (req, res) => {
   try {
+    if (req.user.id !== req.params.studentId && req.user.role !== 'librarian') {
+      return res.status(403).json({ error: 'Forbidden: Cannot view another student reservations' });
+    }
     const reservations = ReservationModel.findAll({ studentId: req.params.studentId });
     const enriched = reservations.map(r => ({
       ...r,
@@ -70,11 +77,14 @@ router.get('/student/:studentId', (req, res) => {
   }
 });
 
-// DELETE /api/reservations/:id — cancel reservation
-router.delete('/:id', (req, res) => {
+// DELETE /api/reservations/:id — cancel reservation (owner or librarian)
+router.delete('/:id', requireAuth, (req, res) => {
   try {
     const reservation = ReservationModel.findById(req.params.id);
     if (!reservation) return res.status(404).json({ error: 'Reservation not found' });
+    if (reservation.studentId !== req.user.id && req.user.role !== 'librarian') {
+      return res.status(403).json({ error: 'Forbidden: Cannot cancel another student reservation' });
+    }
     if (reservation.status === 'cancelled') {
       return res.status(400).json({ error: 'Reservation is already cancelled' });
     }
@@ -148,18 +158,17 @@ router.get('/waitlist/:bookId', (req, res) => {
   }
 });
 
-// DELETE /api/reservations/waitlist/:bookId/:studentId — leave waitlist
-router.delete('/waitlist/:bookId/:studentId', (req, res) => {
+// DELETE /api/reservations/waitlist/:bookId/:studentId — leave waitlist (owner or librarian)
+router.delete('/waitlist/:bookId/:studentId', requireAuth, (req, res) => {
   try {
     const { bookId, studentId } = req.params;
-    const entry = WaitlistModel.getForBook(bookId).find(w => w.studentId === studentId);
-    if (!entry) {
-      return res.status(404).json({ error: 'You are not on the waitlist for this book' });
+    if (req.user.id !== studentId && req.user.role !== 'librarian') {
+      return res.status(403).json({ error: 'Forbidden: Cannot remove another student from waitlist' });
     }
-    WaitlistModel.remove(entry.id);
-    res.json({ message: 'Removed from waitlist' });
+    const result = waitlistService.leaveWaitlist(bookId, studentId);
+    res.json({ message: 'Removed from waitlist', ...result });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 });
 
@@ -183,9 +192,12 @@ router.post('/waitlist/:id/decline', requireAuth, (req, res) => {
   }
 });
 
-// GET /api/reservations/notifications/:studentId — student's waitlist notifications & active offers
-router.get('/notifications/:studentId', (req, res) => {
+// GET /api/reservations/notifications/:studentId — student's waitlist notifications & active offers (owner or librarian)
+router.get('/notifications/:studentId', requireAuth, (req, res) => {
   try {
+    if (req.user.id !== req.params.studentId && req.user.role !== 'librarian') {
+      return res.status(403).json({ error: 'Forbidden: Cannot view another student notifications' });
+    }
     waitlistService.processExpiredOffers();
     const notifications = NotificationModel.findForStudent(req.params.studentId);
     const waitlistEntries = WaitlistModel.getForStudent(req.params.studentId);

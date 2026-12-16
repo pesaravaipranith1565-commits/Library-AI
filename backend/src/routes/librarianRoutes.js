@@ -11,7 +11,13 @@ router.get('/demand', (req, res) => {
   try {
     const { subject, startDate, endDate } = req.query;
     const startMs = startDate ? Date.parse(startDate) : null;
-    const endMs = endDate ? Date.parse(endDate) : null;
+    let endMs = null;
+    if (endDate) {
+      // Include the entire endDate day when YYYY-MM-DD is provided
+      endMs = /^\d{4}-\d{2}-\d{2}$/.test(String(endDate))
+        ? Date.parse(`${endDate}T23:59:59.999Z`)
+        : Date.parse(endDate);
+    }
 
     let books = BookModel.findAll();
     if (subject) {

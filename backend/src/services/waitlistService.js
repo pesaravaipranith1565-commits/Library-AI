@@ -182,10 +182,43 @@ function declineOffer(waitlistId, studentId, now = getNow(), windowMs = DEFAULT_
   });
 }
 
+function leaveWaitlist(bookId, studentId, now = getNow(), windowMs = DEFAULT_OFFER_WINDOW_MS) {
+  processExpiredOffers(now, windowMs);
+  return runTransaction((conn) => {
+    const entry = conn.prepare(
+      `SELECT * FROM waitlists WHERE bookId = ? AND studentId = ? AND status IN ('waiting', 'offered')`
+    ).get(bookId, studentId);
+
+    if (!entry) {
+      const err = new Error('You are not on the waitlist for this book');
+      err.status = 404;
+      throw err;
+    }
+
+    const wasOffered = entry.status === 'offered';
+    conn.prepare(`UPDATE waitlists SET status = 'cancelled' WHERE id = ?`).run(entry.id);
+
+    let nextOffer = null;
+    if (wasOffered) {
+      NotificationModel.markStatusByWaitlist(entry.id, 'actioned');
+      BookModel.incrementAvailable(bookId);
+      nextOffer = advanceOfferInTx(conn, bookId, now, windowMs);
+    }
+
+    return {
+      removed: true,
+      wasOffered,
+      nextOffer,
+      book: BookModel.findById(bookId),
+    };
+  });
+}
+
 module.exports = {
   DEFAULT_OFFER_WINDOW_MS,
   processExpiredOffers,
   releaseCopyAndOffer,
   claimOffer,
   declineOffer,
+  leaveWaitlist,
 };

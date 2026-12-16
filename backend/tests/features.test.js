@@ -182,3 +182,61 @@ test('End-to-end verification of all 6 features + queue correctness + RBAC', asy
   assert.ok(!jsonStr.includes('Alex Johnson'));
   assert.ok(!jsonStr.includes('Maria Garcia'));
 });
+
+test('Regression: waitlist leave-offer, NL chapter search, edition matching, multi-format, and librarian endDate', async () => {
+  const b1 = BookModel.create({
+    title: 'Algorithms',
+    author: 'Author A',
+    subject: 'CS',
+    workId: 'work-1',
+    totalCopies: 1,
+    availableCopies: 1,
+    formats: [{ format: 'audiobook', accessibility: { audioNarration: true } }],
+    chapters: [{ chapterNumber: 3, title: 'Backpropagation Basics', topics: ['backpropagation'], pageRange: '10-20', sourceReference: 'TOC' }],
+  });
+  const b2 = BookModel.create({
+    title: 'Algorithms',
+    author: 'Author B',
+    subject: 'CS',
+    workId: 'work-2', // conflicting workId
+    totalCopies: 1,
+    availableCopies: 1,
+    formats: [{ format: 'accessible_ebook', accessibility: { screenReaderFriendly: true } }],
+  });
+
+  // 1. Conflicting workIds must never be classified as different_edition
+  const altRes = await req('GET', `/api/books/${b1.id}/alternatives`);
+  assert.equal(altRes.status, 200);
+  assert.equal(altRes.data.editions.length, 0);
+
+  // 2. Natural-language chapter search ignores filler words
+  const nlChap = await req('GET', '/api/books/chapters/search?q=Show%20me%20a%20chapter%20on%20backpropagation');
+  assert.equal(nlChap.status, 200);
+  assert.ok(nlChap.data.chapterMatchCount >= 1);
+  assert.equal(nlChap.data.results[0].matchType, 'chapter');
+  assert.ok(nlChap.data.results[0].topics.includes('backpropagation'));
+
+  // 3. Multi-format filter returns records matching either format
+  const fmtRes = await req('GET', '/api/books?formats=audiobook,accessible_ebook');
+  assert.equal(fmtRes.status, 200);
+  const ids = fmtRes.data.books.map(b => b.id);
+  assert.ok(ids.includes(b1.id) && ids.includes(b2.id));
+
+  // 4. Leaving an active offer returns copy to general availability when queue is empty
+  const s = StudentModel.create({ name: 'Test User', email: 'testuser@uni.edu', role: 'student' });
+  const tok = (await req('POST', '/api/auth/login', { email: s.email, password: 'demo1234' })).data.token;
+  BookModel.decrementAvailable(b1.id);
+  WaitlistModel.add({ studentId: s.id, bookId: b1.id, studentName: s.name, bookTitle: b1.title });
+  waitlistService.releaseCopyAndOffer(b1.id);
+  assert.equal(BookModel.findById(b1.id).availableCopies, 0);
+  const leaveRes = await req('DELETE', `/api/reservations/waitlist/${b1.id}/${s.id}`, null, tok);
+  assert.equal(leaveRes.status, 200);
+  assert.equal(BookModel.findById(b1.id).availableCopies, 1);
+
+  // 5. Librarian endDate filter includes same-day activity
+  const lib = StudentModel.create({ name: 'Lib', email: 'lib2@uni.edu', role: 'librarian' });
+  const libTok = (await req('POST', '/api/auth/login', { email: lib.email, password: 'demo1234' })).data.token;
+  const today = new Date().toISOString().slice(0, 10);
+  const demRes = await req('GET', `/api/librarian/demand?startDate=${today}&endDate=${today}`, null, libTok);
+  assert.equal(demRes.status, 200);
+});

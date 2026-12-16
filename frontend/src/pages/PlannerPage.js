@@ -210,6 +210,28 @@ export default function PlannerPage() {
                       </div>
 
                       <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                        <input
+                          type="number"
+                          min="1"
+                          placeholder="Wk"
+                          value={item.weekNumber || ''}
+                          onChange={(e) => {
+                            const wk = e.target.value ? parseInt(e.target.value, 10) : null;
+                            updateItem(item._idx, { weekNumber: wk, missingDate: !wk && !item.dueDate });
+                          }}
+                          style={{ width: '58px', padding: '4px 6px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+                          title="Week number"
+                        />
+                        <input
+                          type="date"
+                          value={item.dueDate || ''}
+                          onChange={(e) => {
+                            const dt = e.target.value || null;
+                            updateItem(item._idx, { dueDate: dt, missingDate: !item.weekNumber && !dt });
+                          }}
+                          style={{ padding: '4px 6px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+                          title="Due date"
+                        />
                         <select
                           value={item.matchedBookId || ''}
                           onChange={(e) => {
