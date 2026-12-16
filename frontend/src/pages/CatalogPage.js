@@ -105,7 +105,7 @@ export default function CatalogPage() {
   const [subject, setSubject] = useState('');
   const [available, setAvailable] = useState(false);
   const [sort, setSort] = useState('');
-  const [format, setFormat] = useState('');
+  const [formats, setFormats] = useState([]);
   const [chapterMode, setChapterMode] = useState(false);
   const [chapterResults, setChapterResults] = useState([]);
   const [alternativesModal, setAlternativesModal] = useState(null);
@@ -113,18 +113,19 @@ export default function CatalogPage() {
 
   useEffect(() => {
     if (currentStudent?.preferences?.strictFormatFilter && currentStudent?.preferences?.preferredFormats?.length > 0) {
-      setFormat(currentStudent.preferences.preferredFormats[0]);
+      setFormats(currentStudent.preferences.preferredFormats);
     }
   }, [currentStudent]);
 
   const loadBooks = useCallback(async () => {
     setLoading(true);
     try {
+      const formatParam = formats.length > 0 ? formats.join(',') : undefined;
       if (chapterMode) {
         const { data } = await bookAPI.searchChapters({
           q: search,
           ...(available && { available: 'true' }),
-          ...(format && { format }),
+          ...(formatParam && { formats: formatParam }),
         });
         setChapterResults(data.results || []);
         setTotal(data.total || 0);
@@ -134,7 +135,7 @@ export default function CatalogPage() {
         if (subject) params.subject = subject;
         if (available) params.available = 'true';
         if (sort) params.sort = sort;
-        if (format) params.format = format;
+        if (formatParam) params.formats = formatParam;
 
         const { data } = await bookAPI.getAll(params);
         setBooks(data.books);
@@ -143,7 +144,7 @@ export default function CatalogPage() {
     } catch (err) {
       toast.error('Failed to load catalog');
     } finally { setLoading(false); }
-  }, [search, subject, available, sort, format, chapterMode]);
+  }, [search, subject, available, sort, formats, chapterMode]);
 
   useEffect(() => { loadBooks(); }, [loadBooks]);
   useEffect(() => {
@@ -171,8 +172,8 @@ export default function CatalogPage() {
           value={search}
           onChange={e => setSearch(e.target.value)}
         />
-        <select value={format} onChange={e => setFormat(e.target.value)}>
-          <option value="">All formats</option>
+        <select value={formats.length === 1 ? formats[0] : ''} onChange={e => setFormats(e.target.value ? [e.target.value] : [])}>
+          <option value="">{formats.length > 1 ? `Active: ${formats.join(', ')}` : 'All formats'}</option>
           <option value="standard_print">Standard Print</option>
           <option value="large_print">Large Print</option>
           <option value="accessible_ebook">Accessible E-book</option>
@@ -192,7 +193,7 @@ export default function CatalogPage() {
           <input type="checkbox" checked={available} onChange={e => setAvailable(e.target.checked)} />
           Available only
         </label>
-        <button className="btn btn-ghost btn-sm" onClick={() => { setSearch(''); setSubject(''); setFormat(''); setAvailable(false); setSort(''); }}>
+        <button className="btn btn-ghost btn-sm" onClick={() => { setSearch(''); setSubject(''); setFormats([]); setAvailable(false); setSort(''); }}>
           ✕ Clear / Broaden
         </button>
       </div>
@@ -239,8 +240,8 @@ export default function CatalogPage() {
           <div className="empty-icon">📚</div>
           <h3>No books found</h3>
           <p>Try adjusting your search or filters</p>
-          {format && (
-            <button className="btn btn-secondary btn-sm" onClick={() => setFormat('')}>Broaden Format Filter</button>
+          {formats.length > 0 && (
+            <button className="btn btn-secondary btn-sm" onClick={() => setFormats([])}>Broaden Format Filter</button>
           )}
         </div>
       ) : (

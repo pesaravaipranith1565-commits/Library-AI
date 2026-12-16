@@ -21,7 +21,7 @@ An intelligent library assistant powered by **IBM Granite** on **IBM watsonx.ai*
 
 ![Library AI Agent](https://img.shields.io/badge/IBM-Granite-0f62fe?style=flat-square&logo=ibm)
 ![watsonx.ai](https://img.shields.io/badge/watsonx.ai-Enabled-8a3ffc?style=flat-square&logo=ibm)
-![Node.js](https://img.shields.io/badge/Node.js-18+-green?style=flat-square&logo=node.js)
+![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22.5.0-green?style=flat-square&logo=node.js)
 ![React](https://img.shields.io/badge/React-18-61dafb?style=flat-square&logo=react)
 
 ---

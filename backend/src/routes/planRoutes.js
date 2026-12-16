@@ -121,12 +121,14 @@ router.post('/extract', async (req, res) => {
       try {
         const aiResult = await granite.analyzeSyllabus(syllabusText);
         if (aiResult) {
-          const reqList = Array.isArray(aiResult.requiredBooks)
-            ? aiResult.requiredBooks.map(b => ({ ...(typeof b === 'string' ? { title: b } : b), required: true }))
-            : [];
-          const recList = Array.isArray(aiResult.recommendedBooks)
-            ? aiResult.recommendedBooks.map(b => ({ ...(typeof b === 'string' ? { title: b } : b), required: false }))
-            : [];
+          const reqSource = Array.isArray(aiResult.required)
+            ? aiResult.required
+            : (Array.isArray(aiResult.requiredBooks) ? aiResult.requiredBooks : []);
+          const recSource = Array.isArray(aiResult.recommended)
+            ? aiResult.recommended
+            : (Array.isArray(aiResult.recommendedBooks) ? aiResult.recommendedBooks : []);
+          const reqList = reqSource.map(b => ({ ...(typeof b === 'string' ? { title: b } : b), required: true }));
+          const recList = recSource.map(b => ({ ...(typeof b === 'string' ? { title: b } : b), required: false }));
           const fallbackList = Array.isArray(aiResult.books)
             ? aiResult.books.map(b => (typeof b === 'string' ? { title: b } : b))
             : [];
